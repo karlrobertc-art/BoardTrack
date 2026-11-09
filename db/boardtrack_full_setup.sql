@@ -20,6 +20,7 @@ CREATE TABLE room (
   monthly_rate NUMERIC(10,2) NOT NULL CHECK (monthly_rate > 0),
   status       VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE'
                CHECK (status IN ('AVAILABLE','OCCUPIED','MAINTENANCE')),
+  version      INT NOT NULL DEFAULT 1,
   CONSTRAINT uq_room_per_property UNIQUE (property_id, room_number)
 );
 
@@ -86,20 +87,40 @@ CREATE INDEX idx_utility_lease ON utility_bill(lease_id);
 
 -- Keep room.status in sync with lease state (MAINTENANCE is never overwritten).
 -- Fires when a lease is added, its status/room changes, or it is deleted.
+-- Room rows are updated in deterministic primary key order to prevent cyclic deadlocks (SQLSTATE 40P01).
 CREATE FUNCTION sync_room_status() RETURNS trigger AS $$
-DECLARE target_room INT;
+DECLARE
+  first_room INT;
+  second_room INT;
 BEGIN
-  IF TG_OP = 'DELETE' THEN target_room := OLD.room_id; ELSE target_room := NEW.room_id; END IF;
+  IF TG_OP = 'DELETE' THEN
+    first_room := OLD.room_id;
+    second_room := NULL;
+  ELSIF TG_OP = 'UPDATE' AND OLD.room_id <> NEW.room_id THEN
+    IF NEW.room_id < OLD.room_id THEN
+      first_room := NEW.room_id;
+      second_room := OLD.room_id;
+    ELSE
+      first_room := OLD.room_id;
+      second_room := NEW.room_id;
+    END IF;
+  ELSE
+    first_room := NEW.room_id;
+    second_room := NULL;
+  END IF;
+
   UPDATE room r SET status = CASE WHEN EXISTS
       (SELECT 1 FROM lease l WHERE l.room_id = r.room_id AND l.status = 'ACTIVE')
       THEN 'OCCUPIED' ELSE 'AVAILABLE' END
-  WHERE r.room_id = target_room AND r.status <> 'MAINTENANCE';
-  IF TG_OP = 'UPDATE' AND OLD.room_id <> NEW.room_id THEN
+  WHERE r.room_id = first_room AND r.status <> 'MAINTENANCE';
+
+  IF second_room IS NOT NULL THEN
     UPDATE room r SET status = CASE WHEN EXISTS
         (SELECT 1 FROM lease l WHERE l.room_id = r.room_id AND l.status = 'ACTIVE')
         THEN 'OCCUPIED' ELSE 'AVAILABLE' END
-    WHERE r.room_id = OLD.room_id AND r.status <> 'MAINTENANCE';
+    WHERE r.room_id = second_room AND r.status <> 'MAINTENANCE';
   END IF;
+
   RETURN NULL;
 END $$ LANGUAGE plpgsql;
 

@@ -1,7 +1,10 @@
 <%- include('_head') %>
 <div class="page-head"><h1><%= row[page.pk] ? 'Edit' : 'Add' %> · <%= page.label %></h1></div>
 <form method="post" action="<%= action %>" class="card form-card">
-  <% page.fields.forEach(f => { const val = row[f.n] ?? ''; %>
+  <% if (row.version !== undefined && row.version !== null) { %>
+    <input type="hidden" name="version" value="<%= row.version %>">
+  <% } %>
+  <% page.fields.forEach(f => { let val = row[f.n] ?? ''; if (val instanceof Date) val = val.toISOString().slice(0, 10); %>
     <label><%= f.n.replace(/_id$/, '').replace(/_/g, ' ') %> <% if (f.opt) { %><small>(optional)</small><% } %></label>
     <% if (f.fk) { %>
       <select name="<%= f.n %>" <%= f.opt ? '' : 'required' %>><option value="">Choose…</option>

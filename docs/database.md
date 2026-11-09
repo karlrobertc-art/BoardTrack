@@ -8,7 +8,7 @@
 | Table | Purpose | Key columns |
 |---|---|---|
 | property | Buildings managed by the landlord | PK property_id |
-| room | Rentable units | PK room_id; FK property_id; UNIQUE(property_id, room_number) |
+| room | Rentable units | PK room_id; FK property_id; UNIQUE(property_id, room_number); version (OCC) |
 | tenant | People renting | PK tenant_id; UNIQUE email (nullable) |
 | lease | Tenant ↔ room agreement over a period (resolves M:N) | PK lease_id; FK tenant_id, room_id |
 | payment | Rent payments per lease | PK payment_id; FK lease_id |
@@ -26,7 +26,7 @@ All FKs use the default `ON DELETE NO ACTION`, so history is never silently dele
 - **Indexes:** lease(room_id), lease(tenant_id), payment(lease_id), utility_bill(lease_id) plus PK/UNIQUE indexes.
 
 ## Other objects
-- **Trigger** `trg_lease_sync_room` → `sync_room_status()`: after a lease is inserted, updated, or deleted, sets the room OCCUPIED/AVAILABLE from its ACTIVE leases (MAINTENANCE untouched).
+- **Trigger** `trg_lease_sync_room` → `sync_room_status()`: after a lease is inserted, updated, or deleted, sets the room OCCUPIED/AVAILABLE from its ACTIVE leases (MAINTENANCE untouched). Updates rooms in deterministic primary-key order to prevent cyclic row-lock deadlocks (SQLSTATE 40P01).
 - **Trigger** `trg_room_status_guard` → `guard_room_status()`: rejects a manual room status that contradicts its leases (OCCUPIED without an ACTIVE lease, or AVAILABLE with one).
 - **View** `v_lease_summary`: lease + tenant + room with computed `total_paid` and `utilities_billed` (balances are never stored).
 - **Table** `schema_migrations`: created by `scripts/db.js` to track applied migrations.
@@ -42,3 +42,5 @@ All FKs use the default `ON DELETE NO ACTION`, so history is never silently dele
 | Added CHECK constraints on status/method/type | Dictionary listed allowed values but did not enforce them. |
 | Overlap rule implemented as EXCLUDE constraint | A CHECK cannot compare rows; this is the correct PostgreSQL mechanism. |
 | Added room-status triggers (sync + guard) | Keeps occupancy consistent without relying on application code, including when a lease is deleted. |
+| Added OCC `version` column to `room` | Prevents lost updates and race conditions during concurrent room modifications. |
+| Deadlock-free room sync trigger | Locks room rows in deterministic primary key order during lease room reassignments. |

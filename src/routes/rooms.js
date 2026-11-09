@@ -45,12 +45,32 @@ router.get('/rooms/:id/edit', can('rooms', 'u'), safe(async (req, res) => {
   res.render('form', { row: found.rows[0], dropdowns: await dropdowns(page), action: '/rooms/' + req.params.id });
 }));
 
-// UPDATE
+// UPDATE (with Optimistic Concurrency Control / version check)
 router.post('/rooms/:id', can('rooms', 'u'), safe(async (req, res) => {
   const b = req.body;
   try {
-    const result = await db.query('UPDATE room SET property_id = $1, room_number = $2, monthly_rate = $3, status = $4 WHERE room_id = $5', [b.property_id, b.room_number, b.monthly_rate, b.status, req.params.id]);
-    if (result.rowCount === 0) { req.session.flash = { err: 'That record no longer exists.' }; return res.redirect('/rooms'); }
+    let result;
+    if (b.version !== undefined && b.version !== '') {
+      result = await db.query(
+        'UPDATE room SET property_id = $1, room_number = $2, monthly_rate = $3, status = $4, version = version + 1 WHERE room_id = $5 AND version = $6',
+        [b.property_id, b.room_number, b.monthly_rate, b.status, req.params.id, parseInt(b.version, 10)]
+      );
+      if (result.rowCount === 0) {
+        const check = await db.query('SELECT version FROM room WHERE room_id = $1', [req.params.id]);
+        if (check.rowCount === 0) {
+          req.session.flash = { err: 'That record no longer exists.' };
+        } else {
+          req.session.flash = { err: 'Conflict detected: Another user modified this room while you were editing it. Please refresh and review the latest changes.' };
+        }
+        return res.redirect('/rooms');
+      }
+    } else {
+      result = await db.query(
+        'UPDATE room SET property_id = $1, room_number = $2, monthly_rate = $3, status = $4, version = version + 1 WHERE room_id = $5',
+        [b.property_id, b.room_number, b.monthly_rate, b.status, req.params.id]
+      );
+      if (result.rowCount === 0) { req.session.flash = { err: 'That record no longer exists.' }; return res.redirect('/rooms'); }
+    }
     req.session.flash = { ok: 'Rooms: record updated.' };
     res.redirect('/rooms');
   } catch (err) { await formError(req, res, err, page, { ...b, [page.pk]: req.params.id }, '/rooms/' + req.params.id); }

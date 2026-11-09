@@ -29,9 +29,17 @@ router.get('/bills/new', can('bills', 'c'), safe(async (req, res) => {
   res.render('form', { row: {}, dropdowns: await dropdowns(page), action: '/bills' });
 }));
 
+// Normalizes any selected date to the 1st of that month (YYYY-MM-01) per CHECK constraint.
+function normalizeBillingPeriod(val) {
+  if (!val) return null;
+  const match = String(val).match(/^(\d{4})-(\d{2})/);
+  return match ? `${match[1]}-${match[2]}-01` : val;
+}
+
 // CREATE
 router.post('/bills', can('bills', 'c'), safe(async (req, res) => {
   const b = req.body;
+  b.billing_period = normalizeBillingPeriod(b.billing_period);
   try {
     await db.query('INSERT INTO utility_bill (lease_id, billing_period, utility_type, amount, status) VALUES ($1, $2, $3, $4, $5)', [b.lease_id, b.billing_period, b.utility_type, b.amount, b.status]);
     req.session.flash = { ok: 'Utility bills: record added.' };
@@ -49,6 +57,7 @@ router.get('/bills/:id/edit', can('bills', 'u'), safe(async (req, res) => {
 // UPDATE
 router.post('/bills/:id', can('bills', 'u'), safe(async (req, res) => {
   const b = req.body;
+  b.billing_period = normalizeBillingPeriod(b.billing_period);
   try {
     const result = await db.query('UPDATE utility_bill SET lease_id = $1, billing_period = $2, utility_type = $3, amount = $4, status = $5 WHERE utility_bill_id = $6', [b.lease_id, b.billing_period, b.utility_type, b.amount, b.status, req.params.id]);
     if (result.rowCount === 0) { req.session.flash = { err: 'That record no longer exists.' }; return res.redirect('/bills'); }

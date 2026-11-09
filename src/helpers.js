@@ -10,7 +10,11 @@ const messages = {
   '23505': 'Duplicate value: that record (or room number / email) already exists.',
   '23503': 'Blocked by a related record (it is referenced elsewhere, or the referenced record does not exist).',
   '23514': 'A value is outside the allowed range (check amounts, dates, status).',
-  '23502': 'A required field is missing.', '22007': 'Invalid date.', '22P02': 'Invalid number.',
+  '23502': 'A required field is missing.',
+  '22007': 'Invalid date.',
+  '22P02': 'Invalid number.',
+  '40P01': 'A concurrent deadlock was detected. Please retry your request.',
+  '42501': 'Database permission denied: your database runtime role lacks privileges for this action.',
 };
 // P0001 = a message we wrote ourselves with RAISE EXCEPTION in the database (room-status guard)
 const friendly = err => err.code === 'P0001' ? err.message : messages[err.code] || 'Database error: ' + err.message;

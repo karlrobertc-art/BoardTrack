@@ -1,1 +1,8 @@
+# Group Test — Peer Audit Remediation Summary
 
+This folder contains evidence and documentation resolving the 5 flaws and 5 incident symptoms identified by our peer reviewers.
+
+The complete Root Cause Analysis (RCA), documentation reconciliation, code modifications, and verification protocol are documented in:
+- `docs/flaw-remediation-report.md`
+
+All fixes have been integrated and verified across the schema, migrations, routes, bootstrap scripts, and views.

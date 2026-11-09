@@ -38,12 +38,23 @@ async function migrate(c) {
 }
 
 // 3. Load sample data (always with force, or only when the database has no data yet).
+// Executed in an atomic transaction so partial failures rollback cleanly and do not corrupt seeding status.
 async function seed(c, force) {
   if (!force) {
     const n = await c.query('SELECT (SELECT COUNT(*) FROM property) + (SELECT COUNT(*) FROM app_user) AS n');
     if (Number(n.rows[0].n) > 0) { console.log('seed skipped (database already has data)'); return; }
   }
-  for (const f of files('seeds')) { await c.query(read('seeds', f)); console.log('seeded   ' + f); }
+  await c.query('BEGIN');
+  try {
+    for (const f of files('seeds')) {
+      await c.query(read('seeds', f));
+      console.log('seeded   ' + f);
+    }
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  }
 }
 
 async function withDb(fn) {

@@ -19,7 +19,7 @@ Permission enforcement today is in the permission table at the top of `src/auth.
 |---|---|---|
 | `boardtrack_owner` | LOGIN, DB owner | Owns objects; used for migrations only; not used by the app |
 | `boardtrack_admin_grp` | NOLOGIN group | ALL on business tables; no CREATEROLE/SUPERUSER |
-| `app_runtime_grp` | NOLOGIN group | SELECT, INSERT, UPDATE on business tables; DELETE only where the app allows; USAGE on sequences; SELECT on view and `app_user` |
+| `app_runtime_grp` | NOLOGIN group | SELECT, INSERT, UPDATE, DELETE on business tables; USAGE on sequences; SELECT on view and `app_user` |
 | `app_readonly_grp` | NOLOGIN group | SELECT on business tables and `v_lease_summary` only |
 | `boardtrack_app` | LOGIN | Member of `app_runtime_grp`; password set outside the repo (`<SET_PASSWORD>`) |
 
@@ -29,9 +29,11 @@ CREATE ROLE app_runtime_grp NOLOGIN;  CREATE ROLE app_readonly_grp NOLOGIN;
 CREATE ROLE boardtrack_admin_grp NOLOGIN;
 CREATE ROLE boardtrack_app LOGIN PASSWORD '<SET_PASSWORD>' IN ROLE app_runtime_grp;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_readonly_grp;
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO app_runtime_grp;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime_grp;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_runtime_grp;
 ```
+
+> **Privilege Alignment Note:** `app_runtime_grp` must include `DELETE` on public tables because the application's admin routes execute deletions on properties, rooms, tenants, leases, payments, and bills. Narrower role access (e.g., blocking `staff` and `tenant` from deleting records) is enforced in the application authorization layer (`src/auth.js`). If `DELETE` is omitted from `app_runtime_grp`, PostgreSQL returns `SQLSTATE 42501` (permission denied) whenever an authorized admin attempts a deletion.
 ## Demo application accounts
 `landlord` (admin), `caretaker` (staff), `juan` (tenant, tenant_id 1). Sample password for all: `ChangeMe123!` (seed data, bcrypt-hashed in the DB via `pgcrypto`). Change for any real deployment.
 Account management is currently done in SQL (`app_user`); a user-management screen is future work.
