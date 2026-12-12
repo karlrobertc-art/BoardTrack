@@ -160,7 +160,7 @@ notification   | 10
 (7 rows)
 ```
 
-The same query should also be run on `canteen_g8_test` to compare the counts: `<paste source counts>`.
+The same query should also be run on `canteen_g8_test` to compare.
 
 3. Constraints
 
