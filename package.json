@@ -6,6 +6,7 @@
   "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node src/server.js",
+    "dev": "node --watch-path=src src/server.js",
     "db:setup": "node scripts/db.js setup",
     "db:migrate": "node scripts/db.js migrate",
     "db:seed": "node scripts/db.js seed",

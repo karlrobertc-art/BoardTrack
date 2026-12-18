@@ -13,6 +13,7 @@
 | `could not open extension control file ... btree_gist` | Minimal Linux install | Install `postgresql-contrib` (Debian/Ubuntu: `postgresql-NN` includes it; some distros need `postgresql-contrib`) |
 | Seed fails with duplicate key | `db:seed` forced on non-empty DB | Use `npm run db:reset`; plain `npm start` never re-seeds |
 | `process.loadEnvFile is not a function` | Node too old | Install Node ≥ 20.12 |
+| `npm.ps1 cannot be loaded because running scripts is disabled` | Windows PowerShell execution policy blocks `npm.ps1` | Run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` in PowerShell (or use `npm.cmd` / Command Prompt) |
 | Port 3000 in use | Another app | Set `PORT=3001` in `.env` |
 | Login always fails | Seed not loaded | Run `npm run db:seed` (or `db:reset`) and use accounts from README |
 | "overlapping ACTIVE lease" error | Business rule 2 working | Terminate/expire the earlier lease or change dates |
